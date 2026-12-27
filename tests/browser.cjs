@@ -22,12 +22,12 @@ try{
   await page.waitForFunction(()=>document.querySelectorAll('article')[3].hasAttribute('data-sg-filter'));
   console.log(site+': keyword filtering, Shorts/Reels controls, preferred marking, temporary reveal and dynamic loading passed');
  }
- await page.goto('https://www.youtube.com/shorts/abc');await page.waitForSelector('[data-scrollguard-host]');
+ await page.goto('https://www.youtube.com/shorts/abc');await page.getByRole('dialog').waitFor({state:'visible'});assert((await page.getByRole('dialog').innerText()).includes('Short-form content blocked'));
  await page.goto('https://www.instagram.com/direct/inbox/');await page.waitForTimeout(1300);assert.equal(await page.locator('[data-scrollguard-host]').count(),0);assert.equal(await page.locator('[data-sg-filter]').count(),0);
  await page.goto('https://www.facebook.com/groups/demo');await page.waitForTimeout(1300);assert.equal(await page.locator('[data-sg-filter]').count(),0);
  // Use real storage on extension worker to deterministically seed a daily usage limit.
  await worker.evaluate(async()=>{const s=(await chrome.storage.local.get('sgSettings')).sgSettings;s.sites.youtube.limit=1;const {sgStats}=await chrome.storage.local.get('sgStats');const d=SG.localDay();sgStats.days[d]=sgStats.days[d]||SG.dayStats({},d);sgStats.days[d].youtube.seconds=61;await chrome.storage.local.set({sgSettings:s,sgStats});});
- await page.goto('https://www.youtube.com/');await page.waitForSelector('[data-scrollguard-host]');assert.equal(await page.locator('html').getAttribute('data-sg-lock'),'');
+ await page.goto('https://www.youtube.com/');await page.getByRole('dialog').waitFor({state:'visible'});assert((await page.getByRole('dialog').innerText()).includes('Daily limit reached'));assert.equal(await page.locator('html').getAttribute('data-sg-lock'),'');
  await dashboard.bringToFront();await dashboard.getByRole('button',{name:'◈ Overview'}).click();await dashboard.locator('#metrics').waitFor();assert((await dashboard.locator('#metrics').innerText()).includes('Content blocked'));await dashboard.screenshot({path:path.join(os.tmpdir(),'scrollguard-dashboard.png'),fullPage:true});
  // Toolbar page as an extension-origin document.
  const popup=await ctx.newPage();await popup.goto('chrome-extension://'+id+'/ui/popup.html');await popup.waitForFunction(()=>document.getElementById('badge').textContent!=='Loading');await popup.screenshot({path:path.join(os.tmpdir(),'scrollguard-popup.png')});assert.equal(await popup.locator('#sites .site').count(),3);
