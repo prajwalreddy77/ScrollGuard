@@ -1,5 +1,7 @@
 # ScrollGuard — Intentional Social Media
 
+**Maintainer:** [@prajwalreddy77](https://github.com/prajwalreddy77) · AI-assisted development · MIT-licensed open-source project.
+
 **Less scroll. More intention.** A local-first, Manifest V3 browser extension for controlling distracting feeds on YouTube, Instagram and Facebook. Built with HTML, CSS and vanilla JavaScript; no account, backend or paid API.
 
 ## What it does
