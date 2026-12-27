@@ -56,7 +56,16 @@ function viewerCards(){
 function shortCaption(card){
  const selector=platform==='youtube'?'[data-sg-caption],#title,#video-title,yt-reel-player-overlay-view-model h2,ytd-reel-player-overlay-renderer h2,[id="description"]':'[data-sg-caption],h1,[data-testid="post-caption"],span[dir="auto"]';
  let text=[...card.querySelectorAll(selector)].slice(0,8).map(x=>x.textContent).join(' ');
- if(platform==='instagram')text+=' '+[...card.querySelectorAll('button,[role="button"],a[href*="/explore/tags/"]')].map(x=>(x.textContent||'').trim()).filter(x=>x.startsWith('#')||x.length>=20).slice(0,10).join(' ');
+ if(platform==='instagram'){
+  const captionNodes='button,[role="button"],a[href*="/explore/tags/"]';
+  const video=card.querySelector('video'),r=(video||card).getBoundingClientRect();
+  // The live Reels layout can place the public caption in a sibling column.
+  const adjacent=[...document.querySelectorAll('main button,main [role="button"],main a[href*="/explore/tags/"],[role="main"] button,[role="main"] [role="button"],[role="main"] a[href*="/explore/tags/"]')].filter(x=>{
+   const q=x.getBoundingClientRect();
+   return q.width>0&&q.height>0&&q.bottom>0&&q.top<innerHeight&&q.left<r.right&&q.right>=Math.max(0,r.left-350)&&q.top>=r.top+r.height*.25&&q.bottom<=r.bottom+90;
+  });
+  text+=' '+[...new Set([...card.querySelectorAll(captionNodes),...adjacent])].map(x=>(x.textContent||'').trim()).filter(x=>x.startsWith('#')||x.length>=20).slice(0,12).join(' ');
+ }
  if(platform==='youtube'&&!text.trim())text=document.title.replace(/\s*[-–—]\s*YouTube\s*$/i,'');
  return text.trim().slice(0,2000);
 }

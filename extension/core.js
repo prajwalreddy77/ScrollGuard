@@ -4,7 +4,7 @@
 const SITES=['youtube','instagram','facebook'];
 const NAMES={youtube:'YouTube',instagram:'Instagram',facebook:'Facebook'};
 const CATEGORIES=['Educational','Productive','Entertainment','Clickbait','Irrelevant','Potentially distracting'];
-const INTERESTS=['programming','coding','DSA','data structures','algorithms','artificial intelligence','machine learning','AI','technology','research paper','career','interview','English communication','vocabulary','books','reading','personal development','education','tutorial','learning'];
+const INTERESTS=['programming','coding','DSA','data structures','algorithms','artificial intelligence','machine learning','AI','technology','research paper','career','interview','English communication','vocabulary','books','reading','personal development','education','tutorial','learning','system design','software engineering','computer science','productivity','LeetCode','GitHub','study tips','time management'];
 const PURPOSES={'Learn something':45,'Watch a specific video':25,'Check messages':10,'Research a topic':45,'Entertainment':15,'Other':20};
 const DEFAULTS={enabled:true,mode:'balanced',theme:'light',blocked:[],preferred:INTERESTS,wholeWord:true,allowedOnly:false,prioritize:true,display:'blur',focusShorts:true,intentional:false,cooldown:60,continuousMinutes:5,repeatCount:30,revealSeconds:60,pausedUntil:0,ai:false,allowedCategories:[...CATEGORIES],purposeMinutes:PURPOSES,sites:{
 youtube:{enabled:true,limit:90,shorts:true,home:false,suggestions:true,autoplay:true,education:false},
