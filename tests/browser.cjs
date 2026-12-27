@@ -55,6 +55,7 @@ try{
  assert.equal(await page.locator('article').first().isVisible(),true);
  assert.equal(await page.locator('.sg-inline').count(),0);
  // Dedicated vertical viewer: skip irrelevant first video and leave a matching one visible.
+ await page.bringToFront();
  for(const url of ['https://www.youtube.com/shorts/0','https://www.instagram.com/reels/']){
   await page.goto(url);
   await page.waitForFunction(()=>{const c=document.querySelectorAll('[data-sg-short]')[1];if(!c)return false;const r=c.getBoundingClientRect();return Math.abs(r.top)<10&&getComputedStyle(c).visibility==='visible'},{timeout:15000});
