@@ -48,7 +48,10 @@
         "platforms/youtube.js",
         "content.js"
       ],
-      "run_at": "document_start"
+      "run_at": "document_start",
+      "css": [
+        "content.css"
+      ]
     },
     {
       "matches": [
@@ -61,7 +64,10 @@
         "platforms/instagram.js",
         "content.js"
       ],
-      "run_at": "document_start"
+      "run_at": "document_start",
+      "css": [
+        "content.css"
+      ]
     },
     {
       "matches": [
@@ -75,7 +81,10 @@
         "platforms/facebook.js",
         "content.js"
       ],
-      "run_at": "document_start"
+      "run_at": "document_start",
+      "css": [
+        "content.css"
+      ]
     }
   ],
   "options_page": "ui/dashboard.html"

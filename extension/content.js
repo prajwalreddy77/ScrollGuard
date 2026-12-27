@@ -6,7 +6,7 @@ const platform=A.name, root=()=>document.documentElement;
 let s=C.settings(),metric=C.dayStats({})[platform],ready=false,lastURL='',intent=null;
 let blockedPatterns=[],preferredPatterns=[],seen=new Set(),views=new Set(),reveal=new Map();
 const info=new WeakMap(),known=new Set(),pending=new Set(),surfaceHidden=new Set();
-let observer=null,io=null,style=null,scheduled=false,modal=null,lastPulse=0,modalReason='',graceUntil=0,revealRouteUntil=0,coolUntil=0,scrollStart=0,lastScroll=0,lastInput=0,events=[],delta={},timer=0;
+let observer=null,io=null,style=null,pulsing=false,directViewed='',scheduled=false,modal=null,lastPulse=0,modalReason='',graceUntil=0,revealRouteUntil=0,coolUntil=0,scrollStart=0,lastScroll=0,lastInput=0,events=[],delta={},timer=0;
 const stateKey='sg-intent-v1'; 
 const message=async v=>{try{return await chrome.runtime.sendMessage(v)}catch{return null}};
 function emit(k,n=1){delta[k]=(delta[k]||0)+n;}
@@ -59,19 +59,7 @@ function surfaces(){
  for(const e of next)e.classList.add('sg-surface-hidden');surfaceHidden.clear();next.forEach(e=>surfaceHidden.add(e));A.autoplay?.(s);
 }
 function addStyle(){
- if(style)return;style=document.createElement('style');style.id='sg-runtime-css';style.textContent=`
- .sg-surface-hidden{display:none!important}
- [data-sg-filter]{position:relative!important;min-height:50px!important}
- [data-sg-filter="hide"]>:not(.sg-inline),[data-sg-filter="block"]>:not(.sg-inline){display:none!important}
- [data-sg-filter="blur"]>:not(.sg-inline){filter:blur(12px)!important;pointer-events:none!important;user-select:none!important}
- .sg-inline{box-sizing:border-box!important;position:relative!important;z-index:999!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:12px!important;background:#184634!important;color:#fff!important;font:600 13px/1.4 system-ui!important;border-radius:12px!important;min-height:48px!important}
- .sg-inline[hidden]{display:none!important}
- [data-sg-filter="blur"]>.sg-inline{position:absolute!important;left:6px!important;right:6px!important;bottom:6px!important}
- .sg-inline button{font:600 12px system-ui!important;background:#eaf8ed!important;color:#163f31!important;border:0!important;padding:7px 10px!important;border-radius:7px!important;cursor:pointer!important}
- .sg-preferred{outline:2px solid #609579!important;outline-offset:-2px!important;border-radius:12px!important}
- .sg-priority{order:-1!important}
- html[data-sg-lock],html[data-sg-lock] body{overflow:hidden!important;overscroll-behavior:none!important}
- `;root().append(style);
+ if(style)return;style=true;
 }
 const reasons={short:['Short-form content blocked','This is a Shorts or Reels page. Choose a deliberate destination or take a temporary reveal.'],home:['Your feed is hidden','The home feed is disabled. Use a purposeful destination instead.'],explore:['Explore is hidden','You can still use profiles and messages.'],limit:['Daily limit reached','You have reached the time limit you set for this platform.'],scroll:['Take a breath','You have been scrolling continuously. Is this still what you intended to do?'],session:['Intentional session finished','The time you set aside for your purpose is over.']};
 function closeModal(){if(!modal)return;try{modal.dialog.close()}catch{}modal.host.remove();modal=null;modalReason='';root()?.removeAttribute('data-sg-lock');}
@@ -86,7 +74,7 @@ function makeModal(reason){
  function button(label,fn,primary=false){const b=document.createElement('button');b.type='button';b.textContent=label;if(primary)b.className='primary';b.addEventListener('click',fn);buttons.append(b);return b;}
  if(reason==='intent'){
   h.textContent='What brings you here?';sub.textContent='Choose an intention for this visit. ScrollGuard will adapt your filters and session limit.';
-  for(const purpose of Object.keys(C.PURPOSES))button(purpose+' · '+s.purposeMinutes[purpose]+'m',()=>{intent={purpose,seconds:0,touched:Date.now()};writeSession();emit('intents');closeModal();enqueueAll();if(purpose==='Check messages'&&platform!=='youtube')location.href=A.safe;routeCheck(true);});
+  for(const purpose of Object.keys(C.PURPOSES))button(purpose+' · '+s.purposeMinutes[purpose]+'m',()=>{intent={purpose,seconds:0,touched:Date.now()};writeSession();emit('intents');closeModal();enqueueAll();if(purpose==='Check messages'&&platform!=='youtube')location.href=A.exitButtons.find(([label])=>/messages/i.test(label))?.[1]||A.safe;routeCheck(true);});
  } else {
   const brief=reasons[reason]||reasons.scroll;h.textContent=brief[0];sub.textContent=brief[1];
   if(['limit','scroll','session'].includes(reason)){if(reason!=='limit'||s.mode!=='strict')modalButton();else messageText.textContent='Strict mode: the feed remains locked until tomorrow, or until you change your settings.';}
@@ -105,7 +93,7 @@ function updateCooldown(){if(!modal?.b)return;const left=Math.max(0,Math.ceil((c
 function intervene(reason){if(modalReason===reason)return;if(['limit','scroll','session'].includes(reason)){coolUntil=Date.now()+s.cooldown*1000;emit('interventions');}if(reason==='short'){const key='route:'+hash(location.pathname);if(!seen.has(key)){seen.add(key);emit('shortAvoided');emit('blocked')}}makeModal(reason);}
 function routeCheck(force=false){
  if(!root()||!ready)return;const changed=lastURL!==location.href;
- if(changed){lastURL=location.href;closeModal();revealRouteUntil=0;scrollStart=0;events=[];clearCards();}
+ if(changed){lastURL=location.href;directViewed='';closeModal();revealRouteUntil=0;scrollStart=0;events=[];clearCards();}
  if(!live()){clearCards();closeModal();return;}
  if(safePage()){clearCards();closeModal();return;}
  if(changed||force){enqueueAll();surfaces();}
@@ -123,9 +111,9 @@ function routeCheck(force=false){
 function userInput(){lastInput=Date.now();}
 function scroll(){if(!live()||protectedPage()||modal||Date.now()-lastInput>2000)return;const now=Date.now();if(now-lastScroll>7000)scrollStart=now;lastScroll=now;if(!events.length||now-events.at(-1)>350)events.push(now);events=events.filter(t=>now-t<60000);routeCheck();}
 async function pulse(){
- if(!ready||!live())return;const now=Date.now(),visible=document.visibilityState==='visible'&&document.hasFocus()&&!modal;
+ if(!ready||!live())return;if(pulsing)return;pulsing=true;lastPulse=Date.now();const now=Date.now(),visible=document.visibilityState==='visible'&&document.hasFocus()&&!modal;
  const playing=!![...document.querySelectorAll('video')].find(v=>!v.paused&&!v.ended);
- const r=await message({type:'SG_PULSE',visible,playing,scrolling:now-lastScroll<7000});if(r?.ok){metric=r.metric;if(intent&&r.active&&r.delta>0){intent.seconds+=r.delta;writeSession()}}lastPulse=now;routeCheck();await flush();
+ const r=await message({type:'SG_PULSE',visible,playing,scrolling:now-lastScroll<7000});if(r?.ok){metric=r.metric;if(intent&&r.active&&r.delta>0){intent.seconds+=r.delta;writeSession()}}if(visible&&r?.active&&/^\/(shorts|reels?)(\/|$)/.test(location.pathname)&&directViewed!==location.pathname){directViewed=location.pathname;const id='direct:'+hash(directViewed);if(!views.has(id)){views.add(id);emit('viewed');emit('shortViewed')}}lastPulse=now;routeCheck();await flush();pulsing=false;
 }
 function setup(){
  if(!root()||!document.body){requestAnimationFrame(setup);return;}
