@@ -7,7 +7,8 @@ let ctx;
 try{
  ctx=await chromium.launchPersistentContext(profile,{executablePath:process.env.CHROMIUM_PATH||chromium.executablePath(),headless:true,ignoreDefaultArgs:['--disable-extensions'],args:['--no-sandbox','--disable-extensions-except='+ext,'--load-extension='+ext],viewport:{width:1150,height:900}});
  const fixture=(site)=>'<!doctype html><html><body style="font:20px Arial"><main><div id="feed" style="display:grid;gap:12px"><article data-sg-fixture="'+site+'" style="min-height:130px"><a href="'+(site==='youtube'?'/watch?v=1':site==='instagram'?'/p/1/':'/posts/1')+'">Coding DSA tutorial</a><p>Learn algorithms</p></article><article data-sg-fixture="'+site+'" style="min-height:130px"><p>Celebrity gossip clickbait</p></article><article data-sg-fixture="'+site+'" style="min-height:130px"><a href="'+(site==='youtube'?'/shorts/abc':site==='instagram'?'/reel/abc/':'/reel/abc/')+'">Short clip</a></article></div></main></body></html>';
- for(const [host,site] of [['www.youtube.com','youtube'],['www.instagram.com','instagram'],['www.facebook.com','facebook']])await ctx.route('https://'+host+'/**',route=>route.fulfill({contentType:'text/html',body:fixture(site)}));
+ const viewer=(site)=>'<!doctype html><html><body style="margin:0"><main>'+['Celebrity gossip','Coding DSA tutorial','Random vacation'].map((caption,i)=>'<article data-sg-short style="height:100vh;display:flex;align-items:center;justify-content:center"><h1 data-sg-caption>'+caption+'</h1><a href="'+(site==='youtube'?'/shorts/':'/reel/')+i+'">Video</a></article>').join('')+'</main></body></html>';
+ for(const [host,site] of [['www.youtube.com','youtube'],['www.instagram.com','instagram'],['www.facebook.com','facebook']])await ctx.route('https://'+host+'/**',route=>route.fulfill({contentType:'text/html',body:/^\/(shorts|reels?)(\/|$)/.test(new URL(route.request().url()).pathname)?viewer(site):fixture(site)}));
  let worker=ctx.serviceWorkers()[0]||await ctx.waitForEvent('serviceworker',{timeout:15000});
  const id=new URL(worker.url()).host;
  const dashboard=await ctx.newPage();await dashboard.goto('chrome-extension://'+id+'/ui/dashboard.html');await dashboard.waitForFunction(()=>document.getElementById('state').textContent==='Protection active');
@@ -53,6 +54,18 @@ try{
  assert.equal(await page.locator('article').nth(3).isVisible(),false);
  assert.equal(await page.locator('article').first().isVisible(),true);
  assert.equal(await page.locator('.sg-inline').count(),0);
+ // Dedicated vertical viewer: skip irrelevant first video and leave a matching one visible.
+ for(const url of ['https://www.youtube.com/shorts/0','https://www.instagram.com/reels/']){
+  await page.goto(url);
+  await page.waitForFunction(()=>{const c=document.querySelectorAll('[data-sg-short]')[1];if(!c)return false;const r=c.getBoundingClientRect();return Math.abs(r.top)<10&&getComputedStyle(c).visibility==='visible'},{timeout:15000});
+  assert.equal(await page.locator('[data-scrollguard-host] dialog').count(),0);
+ }
+ await page.goto('https://www.youtube.com/');
+ await page.locator('.sg-discovery summary').click();
+ assert.equal(await page.locator('.sg-discovery a').first().getAttribute('href'),'https://www.youtube.com/results?search_query=coding');
+ await page.goto('https://www.instagram.com/');
+ await page.evaluate(()=>{const n=document.createElement('article');n.setAttribute('data-sg-fixture','instagram');n.textContent='Random vacation photos';document.querySelector('#feed').append(n);});
+ await page.waitForFunction(()=>document.querySelectorAll('article')[3].getAttribute('data-sg-filter')==='collapse');
  await dashboard.locator('#mode').selectOption('balanced');
  await dashboard.getByRole('button',{name:'Save changes'}).click();
  await dashboard.getByRole('status').filter({hasText:'Changes saved'}).waitFor();
