@@ -22,7 +22,7 @@ function compactSet(set){if(set.size>12000){const keep=[...set].slice(-6000);set
 function ID(card,text){return hash(platform+'|'+(A.id(card)||text.slice(0,350)||'unknown')+'|'+A.kind(card))}
 function restore(c,remove=true){c.removeAttribute('data-sg-filter');c.classList.remove('sg-preferred','sg-priority');if(remove)c.querySelector(':scope > .sg-inline')?.remove();}
 function clearCards(){for(const c of known)if(c.isConnected)restore(c);known.clear();pending.clear();for(const c of surfaceHidden)c.classList.remove('sg-surface-hidden');surfaceHidden.clear();root()?.removeAttribute('data-sg-autoplay');}
-function updateSettings(raw){s=C.settings(raw);blockedPatterns=C.compile(s.blocked,s.wholeWord);preferredPatterns=C.compile(s.preferred,s.wholeWord);if(!live()){clearCards();closeModal()}else enqueueAll();routeCheck(true);}
+function updateSettings(raw){const prior=s.mode,priorShort=s.focusShorts;s=C.settings(raw);if(prior!==s.mode||priorShort!==s.focusShorts){closeModal();revealRouteUntil=0;graceUntil=0;shortRun={count:0,key:'',at:0,started:0};}blockedPatterns=C.compile(s.blocked,s.wholeWord);preferredPatterns=C.compile(s.preferred,s.wholeWord);if(!live()){clearCards();closeModal()}else enqueueAll();routeCheck(true);}
 function actualText(card){const mark=card.getAttribute('data-sg-filter'),panel=card.querySelector(':scope > .sg-inline');if(mark)card.removeAttribute('data-sg-filter');if(panel)panel.hidden=true;let t='';try{t=A.text(card)||''}catch{}if(panel)panel.hidden=false;if(mark)card.setAttribute('data-sg-filter',mark);return t.trim();}
 function cardRoot(node){if(!node?.closest)return null;let c=node.closest(A.cards);if(!c)return null;let outer=c.parentElement?.closest(A.cards);while(outer){c=outer;outer=c.parentElement?.closest(A.cards)}return c}
 function candidate(node){if(!node||node.nodeType!==1||node.closest('.sg-inline,[data-scrollguard-host]'))return;const c=cardRoot(node);if(c)pending.add(c);for(const e of node.querySelectorAll?.(A.cards)||[]){const cr=cardRoot(e);if(cr)pending.add(cr);}}
@@ -39,38 +39,41 @@ function focusedViewer(){return live()&&C.focusShorts(s,platform)&&/^\/(shorts|r
 function clearShortMask(resume=false){if(shortMask){shortMask.removeAttribute('data-sg-short-hidden');shortMask=null;}if(resume)for(const v of shortWasPlaying)if(v.isConnected)v.play().catch(()=>{});shortWasPlaying=[];}
 function hideShort(card){if(shortMask!==card){clearShortMask();shortWasPlaying=[...card.querySelectorAll('video')].filter(v=>!v.paused&&!v.ended);}if(card){shortMask=card;card.setAttribute('data-sg-short-hidden','');for(const v of card.querySelectorAll('video'))try{v.pause()}catch{}}}
 function viewerCards(){
- const selector=platform==='youtube'?'ytd-reel-video-renderer, [data-sg-short]':'main article, main [role="article"], [data-sg-short]';
+ const selector=platform==='youtube'?'ytd-reel-video-renderer, [data-sg-short]':'main article, main [role="article"], [role="main"] article, [role="main"] [role="article"], [data-sg-short]';
  let cards=[...document.querySelectorAll(selector)].filter(c=>c.getBoundingClientRect().height>0);
  if(!cards.length&&platform==='instagram'){
-  for(const v of document.querySelectorAll('main video')){
+  for(const v of document.querySelectorAll('main video,[role="main"] video')){
    let c=v.parentElement,best=null;
-   for(let i=0;c&&i<9&&c!==document.body&&c.tagName!=='MAIN';i++,c=c.parentElement){
+   for(let i=0;c&&i<12&&c!==document.body&&c.tagName!=='MAIN'&&c.getAttribute('role')!=='main';i++,c=c.parentElement){
     if(c.querySelectorAll('video').length!==1)break;
-    if(c.querySelector('span[dir="auto"],h1,[data-testid="post-caption"]')&&c.getBoundingClientRect().height>=v.getBoundingClientRect().height*.8)best=c;
+    if((c.querySelector('span[dir="auto"],h1,[data-testid="post-caption"],a[href*="/explore/tags/"]')||[...c.querySelectorAll('button,[role="button"]')].some(b=>(b.textContent||'').trim().length>=20))&&c.getBoundingClientRect().height>=v.getBoundingClientRect().height*.8)best=c;
    }
-   if(best&&!cards.includes(best))cards.push(best);
+   if(!best)best=v.parentElement;if(best&&!cards.includes(best)&&best.getBoundingClientRect().height>0)cards.push(best);
   }
  }
  return cards;
 }
 function shortCaption(card){
  const selector=platform==='youtube'?'[data-sg-caption],#title,#video-title,yt-reel-player-overlay-view-model h2,ytd-reel-player-overlay-renderer h2,[id="description"]':'[data-sg-caption],h1,[data-testid="post-caption"],span[dir="auto"]';
- return [...card.querySelectorAll(selector)].slice(0,8).map(x=>x.textContent).join(' ').trim().slice(0,2000);
+ let text=[...card.querySelectorAll(selector)].slice(0,8).map(x=>x.textContent).join(' ');
+ if(platform==='instagram')text+=' '+[...card.querySelectorAll('button,[role="button"],a[href*="/explore/tags/"]')].map(x=>(x.textContent||'').trim()).filter(x=>x.startsWith('#')||x.length>=20).slice(0,10).join(' ');
+ if(platform==='youtube'&&!text.trim())text=document.title.replace(/\s*[-–—]\s*YouTube\s*$/i,'');
+ return text.trim().slice(0,2000);
 }
 function nextShort(cards,card){
- const next=cards[cards.indexOf(card)+1];
- if(next){next.scrollIntoView({block:'start',behavior:'instant'});return true;}
- const candidates=platform==='youtube'?'#navigation-button-down button, button[aria-label="Next video"],button[aria-label="Next Short"]':'main button[aria-label="Next reel"],main button[aria-label="Next video"],main svg[aria-label="Next"]';
+ const candidates=platform==='youtube'?'#navigation-button-down button, button[aria-label="Next video"],button[aria-label="Next Short"]':'[aria-label="Navigate to next reel"],button[aria-label="Next reel"],button[aria-label="Next video"],main svg[aria-label="Next"]';
  for(const e of document.querySelectorAll(candidates)){
-  const b=e.closest('button,[role="button"]');if(b&&!b.disabled&&b.getBoundingClientRect().height){b.click();return true;}
+  const b=e.closest('button,[role="button"]');if(b&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&b.getBoundingClientRect().height){b.click();return true;}
  }
+ const next=card&&cards[cards.indexOf(card)+1];
+ if(next){next.scrollIntoView({block:'start',behavior:'instant'});return true;}
  return false;
 }
 function reviewShort(){
  if(!focusedViewer()||modal||document.visibilityState!=='visible'||!document.hasFocus())return;
  const now=Date.now(),cards=viewerCards(),mid=innerHeight/2;
  const active=cards.filter(c=>{const r=c.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight}).sort((a,b)=>Math.abs((a.getBoundingClientRect().top+a.getBoundingClientRect().bottom)/2-mid)-Math.abs((b.getBoundingClientRect().top+b.getBoundingClientRect().bottom)/2-mid))[0];
- if(!active){if(!shortRun.started)shortRun.started=now;if(now-shortRun.started>5000)intervene('shortEmpty');return;}
+ if(!active){if(!shortRun.started)shortRun.started=now;if(now-shortRun.started>4000){if(shortRun.count<6&&nextShort([],null)){shortRun.count++;shortRun.started=now;}else intervene('shortEmpty');}return;}
  const text=shortCaption(active);const id=hash(platform+'|'+(A.id(active)||location.pathname)+'|'+text.slice(0,240));
  if(shortRun.key!==id){shortRun.key=id;shortRun.at=now;shortRun.started=now;}
  const result=C.filter(text,s,platform,{blockPatterns:blockedPatterns,preferredPatterns,purpose:intent?.purpose,classify:SGClassifier.classify});
@@ -140,7 +143,7 @@ function makeModal(reason){
   const brief=reasons[reason]||reasons.scroll;h.textContent=brief[0];sub.textContent=brief[1];
   if(['limit','scroll','session'].includes(reason)){if(reason!=='limit'||s.mode!=='strict')modalButton();else messageText.textContent='Strict mode: the feed remains locked until tomorrow, or until you change your settings.';}
   else if(reason!=='shortEmpty'&&s.mode!=='strict')button('Reveal for '+s.revealSeconds+' seconds',()=>{revealRouteUntil=Date.now()+s.revealSeconds*1000;closeModal();},true);
-  if(reason==='shortEmpty')button('Return to home feed',()=>{location.href=location.origin+'/';});
+  if(reason==='shortEmpty'){button('Look for another batch',()=>{shortRun={count:0,key:'',at:0,started:0};closeModal();if(!nextShort(viewerCards(),shortMask))reviewShort();},true);button('Return to home feed',()=>{location.href=location.origin+'/';});}
   for(const [label,url] of A.exitButtons)button(label,()=>{if(platform==='facebook'&&label==='Messages')location.href=url;else if(platform==='instagram'&&label==='Direct messages')location.href=url;else location.href=url;});
   button('End this visit',()=>{if(intent){emit('completed');intent=null;try{sessionStorage.removeItem(stateKey)}catch{}}flush();location.href='about:blank';});
   button('Open settings',()=>message({type:'SG_OPEN'}));

@@ -7,7 +7,7 @@ let ctx;
 try{
  ctx=await chromium.launchPersistentContext(profile,{executablePath:process.env.CHROMIUM_PATH||chromium.executablePath(),headless:true,ignoreDefaultArgs:['--disable-extensions'],args:['--no-sandbox','--disable-extensions-except='+ext,'--load-extension='+ext],viewport:{width:1150,height:900}});
  const fixture=(site)=>'<!doctype html><html><body style="font:20px Arial"><main><div id="feed" style="display:grid;gap:12px"><article data-sg-fixture="'+site+'" style="min-height:130px"><a href="'+(site==='youtube'?'/watch?v=1':site==='instagram'?'/p/1/':'/posts/1')+'">Coding DSA tutorial</a><p>Learn algorithms</p></article><article data-sg-fixture="'+site+'" style="min-height:130px"><p>Celebrity gossip clickbait</p></article><article data-sg-fixture="'+site+'" style="min-height:130px"><a href="'+(site==='youtube'?'/shorts/abc':site==='instagram'?'/reel/abc/':'/reel/abc/')+'">Short clip</a></article></div></main></body></html>';
- const viewer=(site)=>'<!doctype html><html><body style="margin:0"><main>'+['Celebrity gossip','Coding DSA tutorial','Random vacation'].map((caption,i)=>'<article data-sg-short style="height:100vh;display:flex;align-items:center;justify-content:center"><h1 data-sg-caption>'+caption+'</h1><a href="'+(site==='youtube'?'/shorts/':'/reel/')+i+'">Video</a></article>').join('')+'</main></body></html>';
+ const viewer=(site)=>site==='instagram'?'<!doctype html><html><body style="margin:0"><div role="main">'+['Celebrity gossip and celebrity news','Coding DSA tutorial practice for interviews','Random vacation with friends'].map((caption,i)=>'<div data-fixture-short style="height:100vh;display:flex;align-items:center;justify-content:center"><button>'+caption+'</button><video style="height:60vh;width:160px"></video><a href="/reel/'+i+'">Video</a></div>').join('')+'</div><button style="position:fixed;right:20px;top:50%" aria-label="Navigate to next reel" onclick="window.scrollBy(0,innerHeight)">Next</button></body></html>':'<!doctype html><html><body style="margin:0"><main>'+['Celebrity gossip','Coding DSA tutorial','Random vacation'].map((caption,i)=>'<article data-sg-short data-fixture-short style="height:100vh;display:flex;align-items:center;justify-content:center"><h1 data-sg-caption>'+caption+'</h1><a href="/shorts/'+i+'">Video</a></article>').join('')+'</main></body></html>';
  for(const [host,site] of [['www.youtube.com','youtube'],['www.instagram.com','instagram'],['www.facebook.com','facebook']])await ctx.route('https://'+host+'/**',route=>route.fulfill({contentType:'text/html',body:/^\/(shorts|reels?)(\/|$)/.test(new URL(route.request().url()).pathname)?viewer(site):fixture(site)}));
  let worker=ctx.serviceWorkers()[0]||await ctx.waitForEvent('serviceworker',{timeout:15000});
  const id=new URL(worker.url()).host;
@@ -58,7 +58,7 @@ try{
  await page.bringToFront();
  for(const url of ['https://www.youtube.com/shorts/0','https://www.instagram.com/reels/']){
   await page.goto(url);
-  await page.waitForFunction(()=>{const c=document.querySelectorAll('[data-sg-short]')[1];if(!c)return false;const r=c.getBoundingClientRect();return Math.abs(r.top)<10&&getComputedStyle(c).visibility==='visible'},{timeout:15000});
+  await page.waitForFunction(()=>{const c=document.querySelectorAll('[data-fixture-short]')[1];if(!c)return false;const r=c.getBoundingClientRect();return Math.abs(r.top)<10&&getComputedStyle(c).visibility==='visible'},{timeout:15000});
   assert.equal(await page.locator('[data-scrollguard-host] dialog').count(),0);
  }
  await page.goto('https://www.youtube.com/');
@@ -78,6 +78,12 @@ try{
  console.log('Focus hides neutral posts; Balanced restores them');
 
  await page.goto('https://www.youtube.com/shorts/abc');await page.getByRole('dialog').waitFor({state:'visible'});assert((await page.getByRole('dialog').innerText()).includes('Short-form content blocked'));
+ assert.equal(await page.getByRole('button',{name:'Reveal for 60 seconds'}).count(),1);
+ await dashboard.locator('button[data-tab="intent"]').click();await dashboard.locator('#mode').selectOption('strict');await dashboard.getByRole('button',{name:'Save changes'}).click();
+ await page.getByRole('button',{name:'Reveal for 60 seconds'}).waitFor({state:'detached'});
+ await dashboard.locator('#mode').selectOption('balanced');await dashboard.getByRole('button',{name:'Save changes'}).click();
+ await page.getByRole('button',{name:'Reveal for 60 seconds'}).waitFor({state:'visible'});
+ console.log('Strict/Balanced route dialog updates without refresh');
  await page.goto('https://www.instagram.com/direct/inbox/');await page.waitForTimeout(1300);assert.equal(await page.locator('[data-scrollguard-host]').count(),0);assert.equal(await page.locator('[data-sg-filter]').count(),0);
  await page.goto('https://www.facebook.com/groups/demo');await page.waitForTimeout(1300);assert.equal(await page.locator('[data-sg-filter]').count(),0);
  // Use real storage on extension worker to deterministically seed a daily usage limit.
