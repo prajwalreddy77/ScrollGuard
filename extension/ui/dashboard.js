@@ -6,7 +6,7 @@ function toggle(container,id,label,detail=''){const l=el('label','toggle'),t=el(
 function number(container,id,label,min,max){const l=el('label','field');l.append(el('span','',label));const i=el('input');i.type='number';i.id=id;i.min=min;i.max=max;l.append(i);container.append(l);return i;}
 function select(container,id,label,choices){const l=el('label','field');l.append(el('span','',label));const i=el('select');i.id=id;for(const [v,n] of choices){const o=el('option','',n);o.value=v;i.append(o)}l.append(i);container.append(l);return i;}
 function initFields(){
- toggle($('filterToggles'),'wholeWord','Whole word and phrase matching','Avoid matching AI inside “chair”.');toggle($('filterToggles'),'allowedOnly','Allowed Content Only','Hide nonmatching feed items.');toggle($('filterToggles'),'focusShorts','Preferred Shorts and Reels in Focus','In Focus, allow only matching short-form content rather than blocking the entire viewer. A bounded skip stops when no match is found.');toggle($('filterToggles'),'prioritize','Prioritize preferred content','Highlight matching cards and bring compatible YouTube grid cards forward.');
+ toggle($('filterToggles'),'wholeWord','Whole word and phrase matching','Avoid matching AI inside “chair”.');toggle($('filterToggles'),'allowedOnly','Allowed Content Only','Hide nonmatching feed items.');toggle($('filterToggles'),'focusShorts','Preferred Shorts and Reels in Focus','In Focus, allow only matching short-form content rather than blocking the entire viewer. A bounded skip stops when no match is found.');toggle($('filterToggles'),'autoSkipShorts','Automatically skip unmatched Shorts/Reels','Turn off to hide nonmatching video content while letting you advance manually. Only applies to preferred Shorts/Reels in Focus.');toggle($('filterToggles'),'prioritize','Prioritize preferred content','Highlight matching cards and bring compatible YouTube grid cards forward.');
  toggle($('aiToggle'),'ai','Enable local classifier','No API key or data transfer.');
  C.CATEGORIES.forEach((cat,i)=>toggle($('categories'),'cat'+i,cat,'Allow category'));
  for(const k of C.SITES){const c=el('article','card');c.append(el('div','eyebrow','Control surface'),el('h2','',C.NAMES[k]));toggle(c,k+'-enabled','Enable on '+C.NAMES[k]);number(c,k+'-limit','Daily usage limit (minutes; 0 = unlimited)',0,1440);
@@ -18,7 +18,7 @@ function initFields(){
  for(const [i,p] of Object.keys(C.PURPOSES).entries())number($('purposes'),'purpose'+i,p+' (minutes)',1,180);
  toggle($('masterToggle'),'enabled','Enable protection','Master switch across supported sites.');
 }
-const booleans=['enabled','wholeWord','allowedOnly','prioritize','ai','intentional','focusShorts'];
+const booleans=['enabled','wholeWord','allowedOnly','prioritize','ai','intentional','focusShorts','autoSkipShorts'];
 const nums=['revealSeconds','continuousMinutes','repeatCount','cooldown'];
 const selects=['display','mode','theme'];
 function setTheme(){document.documentElement.dataset.theme=settings.theme==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):settings.theme;}

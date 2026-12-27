@@ -6,7 +6,7 @@ const platform=A.name, root=()=>document.documentElement;
 let s=C.settings(),metric=C.dayStats({})[platform],ready=false,lastURL='',intent=null;
 let blockedPatterns=[],preferredPatterns=[],seen=new Set(),views=new Set(),reveal=new Map();
 const info=new WeakMap(),known=new Set(),pending=new Set(),surfaceHidden=new Set();
-let shortMask=null,shortWasPlaying=[],shortRun={count:0,key:'',at:0,started:0},discovery=null,discoveryKey='';
+let shortMask=null,manualSkip=null,shortWasPlaying=[],shortRun={count:0,key:'',at:0,started:0},discovery=null,discoveryKey='';
 let observer=null,io=null,style=null,pulsing=false,directViewed='',scheduled=false,modal=null,lastPulse=0,modalReason='',graceUntil=0,revealRouteUntil=0,coolUntil=0,scrollStart=0,lastScroll=0,lastInput=0,events=[],delta={},timer=0;
 const stateKey='sg-intent-v1'; 
 const message=async v=>{try{return await chrome.runtime.sendMessage(v)}catch{return null}};
@@ -22,7 +22,7 @@ function compactSet(set){if(set.size>12000){const keep=[...set].slice(-6000);set
 function ID(card,text){return hash(platform+'|'+(A.id(card)||text.slice(0,350)||'unknown')+'|'+A.kind(card))}
 function restore(c,remove=true){c.removeAttribute('data-sg-filter');c.classList.remove('sg-preferred','sg-priority');if(remove)c.querySelector(':scope > .sg-inline')?.remove();}
 function clearCards(){for(const c of known)if(c.isConnected)restore(c);known.clear();pending.clear();for(const c of surfaceHidden)c.classList.remove('sg-surface-hidden');surfaceHidden.clear();root()?.removeAttribute('data-sg-autoplay');}
-function updateSettings(raw){const prior=s.mode,priorShort=s.focusShorts;s=C.settings(raw);if(prior!==s.mode||priorShort!==s.focusShorts){closeModal();revealRouteUntil=0;graceUntil=0;shortRun={count:0,key:'',at:0,started:0};}blockedPatterns=C.compile(s.blocked,s.wholeWord);preferredPatterns=C.compile(s.preferred,s.wholeWord);if(!live()){clearCards();closeModal()}else enqueueAll();routeCheck(true);}
+function updateSettings(raw){const prior=s.mode,priorShort=s.focusShorts,priorAuto=s.autoSkipShorts;s=C.settings(raw);if(prior!==s.mode||priorShort!==s.focusShorts||priorAuto!==s.autoSkipShorts){closeModal();revealRouteUntil=0;graceUntil=0;shortRun={count:0,key:'',at:0,started:0};}blockedPatterns=C.compile(s.blocked,s.wholeWord);preferredPatterns=C.compile(s.preferred,s.wholeWord);if(!live()){clearCards();closeModal()}else enqueueAll();routeCheck(true);}
 function actualText(card){const mark=card.getAttribute('data-sg-filter'),panel=card.querySelector(':scope > .sg-inline');if(mark)card.removeAttribute('data-sg-filter');if(panel)panel.hidden=true;let t='';try{t=A.text(card)||''}catch{}if(panel)panel.hidden=false;if(mark)card.setAttribute('data-sg-filter',mark);return t.trim();}
 function cardRoot(node){if(!node?.closest)return null;let c=node.closest(A.cards);if(!c)return null;let outer=c.parentElement?.closest(A.cards);while(outer){c=outer;outer=c.parentElement?.closest(A.cards)}return c}
 function candidate(node){if(!node||node.nodeType!==1||node.closest('.sg-inline,[data-scrollguard-host]'))return;const c=cardRoot(node);if(c)pending.add(c);for(const e of node.querySelectorAll?.(A.cards)||[]){const cr=cardRoot(e);if(cr)pending.add(cr);}}
@@ -36,7 +36,7 @@ function panel(card,reason,id){
  card.setAttribute('data-sg-filter',s.display);
 }
 function focusedViewer(){return live()&&C.focusShorts(s,platform)&&/^\/(shorts|reels?)(\/|$)/.test(location.pathname)}
-function clearShortMask(resume=false){if(shortMask){shortMask.removeAttribute('data-sg-short-hidden');shortMask=null;}if(resume)for(const v of shortWasPlaying)if(v.isConnected)v.play().catch(()=>{});shortWasPlaying=[];}
+function clearShortMask(resume=false){manualSkip?.remove();manualSkip=null;if(shortMask){shortMask.removeAttribute('data-sg-short-hidden');shortMask=null;}if(resume)for(const v of shortWasPlaying)if(v.isConnected)v.play().catch(()=>{});shortWasPlaying=[];}
 function hideShort(card){if(shortMask!==card){clearShortMask();shortWasPlaying=[...card.querySelectorAll('video')].filter(v=>!v.paused&&!v.ended);}if(card){shortMask=card;card.setAttribute('data-sg-short-hidden','');for(const v of card.querySelectorAll('video'))try{v.pause()}catch{}}}
 function viewerCards(){
  const selector=platform==='youtube'?'ytd-reel-video-renderer, [data-sg-short]':'main article, main [role="article"], [role="main"] article, [role="main"] [role="article"], [data-sg-short]';
@@ -78,11 +78,17 @@ function nextShort(cards,card){
  if(next){next.scrollIntoView({block:'start',behavior:'instant'});return true;}
  return false;
 }
+function manualAdvance(card){
+ if(manualSkip?.isConnected)return;
+ const host=document.createElement('div');host.className='sg-manual-skip';host.setAttribute('data-scrollguard-host','');
+ const b=document.createElement('button');b.type='button';b.textContent='Skip unmatched video';b.addEventListener('click',()=>{manualSkip?.remove();manualSkip=null;shortRun={count:0,key:'',at:0,started:0};if(!nextShort(viewerCards(),card))intervene('shortEmpty');});
+ host.append(b);root().append(host);manualSkip=host;
+}
 function reviewShort(){
  if(!focusedViewer()||modal||document.visibilityState!=='visible'||!document.hasFocus())return;
  const now=Date.now(),cards=viewerCards(),mid=innerHeight/2;
  const active=cards.filter(c=>{const r=c.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight}).sort((a,b)=>Math.abs((a.getBoundingClientRect().top+a.getBoundingClientRect().bottom)/2-mid)-Math.abs((b.getBoundingClientRect().top+b.getBoundingClientRect().bottom)/2-mid))[0];
- if(!active){if(!shortRun.started)shortRun.started=now;if(now-shortRun.started>4000){if(shortRun.count<6&&nextShort([],null)){shortRun.count++;shortRun.started=now;}else intervene('shortEmpty');}return;}
+ if(!active){if(!shortRun.started)shortRun.started=now;if(now-shortRun.started>4000){if(s.autoSkipShorts&&shortRun.count<6&&nextShort([],null)){shortRun.count++;shortRun.started=now;}else intervene('shortEmpty');}return;}
  const text=shortCaption(active);const id=hash(platform+'|'+(A.id(active)||location.pathname)+'|'+text.slice(0,240));
  if(shortRun.key!==id){shortRun.key=id;shortRun.at=now;shortRun.started=now;}
  const result=C.filter(text,s,platform,{blockPatterns:blockedPatterns,preferredPatterns,purpose:intent?.purpose,classify:SGClassifier.classify});
@@ -90,6 +96,7 @@ function reviewShort(){
  hideShort(active);
  if(!text&&now-shortRun.at<1500)return;
  if(!seen.has(id)){seen.add(id);compactSet(seen);emit('blocked');emit('shortAvoided');}
+ if(!s.autoSkipShorts){manualAdvance(active);return;}if(manualSkip){manualSkip.remove();manualSkip=null;}
  if(shortRun.at<0){if(now+shortRun.at>5500)intervene('shortEmpty');return;}
  if(now-shortRun.at<900)return;
  if(shortRun.count>=6||now-shortRun.at>5500){intervene('shortEmpty');return;}
@@ -152,7 +159,7 @@ function makeModal(reason){
   const brief=reasons[reason]||reasons.scroll;h.textContent=brief[0];sub.textContent=brief[1];
   if(['limit','scroll','session'].includes(reason)){if(reason!=='limit'||s.mode!=='strict')modalButton();else messageText.textContent='Strict mode: the feed remains locked until tomorrow, or until you change your settings.';}
   else if(reason!=='shortEmpty'&&s.mode!=='strict')button('Reveal for '+s.revealSeconds+' seconds',()=>{revealRouteUntil=Date.now()+s.revealSeconds*1000;closeModal();},true);
-  if(reason==='shortEmpty'){button('Look for another batch',()=>{shortRun={count:0,key:'',at:0,started:0};closeModal();if(!nextShort(viewerCards(),shortMask))reviewShort();},true);button('Return to home feed',()=>{location.href=location.origin+'/';});}
+  if(reason==='shortEmpty'){button(s.autoSkipShorts?'Look for another batch':'Try next video',()=>{shortRun={count:0,key:'',at:0,started:0};closeModal();if(!nextShort(viewerCards(),shortMask))reviewShort();},true);button('Return to home feed',()=>{location.href=location.origin+'/';});}
   for(const [label,url] of A.exitButtons)button(label,()=>{if(platform==='facebook'&&label==='Messages')location.href=url;else if(platform==='instagram'&&label==='Direct messages')location.href=url;else location.href=url;});
   button('End this visit',()=>{if(intent){emit('completed');intent=null;try{sessionStorage.removeItem(stateKey)}catch{}}flush();location.href='about:blank';});
   button('Open settings',()=>message({type:'SG_OPEN'}));

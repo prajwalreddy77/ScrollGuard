@@ -61,6 +61,17 @@ try{
   await page.waitForFunction(()=>{const c=document.querySelectorAll('[data-fixture-short]')[1];if(!c)return false;const r=c.getBoundingClientRect();return Math.abs(r.top)<10&&getComputedStyle(c).visibility==='visible'},{timeout:15000});
   assert.equal(await page.locator('[data-scrollguard-host] dialog').count(),0);
  }
+ await dashboard.bringToFront();await dashboard.locator('button[data-tab="filters"]').click();await dashboard.locator('#autoSkipShorts').uncheck();await dashboard.getByRole('button',{name:'Save changes'}).click();
+ await page.bringToFront();await page.goto('https://www.instagram.com/reels/');
+ await page.getByRole('button',{name:'Skip unmatched video'}).waitFor({state:'visible'});
+ await page.waitForTimeout(2500);
+ assert.equal(await page.evaluate(()=>Math.round(scrollY)),0,'manual mode must not move automatically');
+ await page.getByRole('button',{name:'Skip unmatched video'}).click();
+ await page.waitForFunction(()=>Math.abs(document.querySelectorAll('[data-fixture-short]')[1].getBoundingClientRect().top)<10);
+ await dashboard.bringToFront();await dashboard.locator('#autoSkipShorts').check();await dashboard.getByRole('button',{name:'Save changes'}).click();
+ await dashboard.locator('button[data-tab="intent"]').click();
+ await page.bringToFront();
+ console.log('Manual skip option does not move the viewer automatically.');
  await page.goto('https://www.youtube.com/');
  const discovery=page.locator('.sg-discovery');await discovery.waitFor({state:'visible'});
  assert.equal(await discovery.evaluate(e=>e.shadowRoot),null);

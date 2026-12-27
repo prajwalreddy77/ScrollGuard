@@ -6,7 +6,7 @@ const NAMES={youtube:'YouTube',instagram:'Instagram',facebook:'Facebook'};
 const CATEGORIES=['Educational','Productive','Entertainment','Clickbait','Irrelevant','Potentially distracting'];
 const INTERESTS=['programming','coding','DSA','data structures','algorithms','artificial intelligence','machine learning','AI','technology','research paper','career','interview','English communication','vocabulary','books','reading','personal development','education','tutorial','learning','system design','software engineering','computer science','productivity','LeetCode','GitHub','study tips','time management'];
 const PURPOSES={'Learn something':45,'Watch a specific video':25,'Check messages':10,'Research a topic':45,'Entertainment':15,'Other':20};
-const DEFAULTS={enabled:true,mode:'balanced',theme:'light',blocked:[],preferred:INTERESTS,wholeWord:true,allowedOnly:false,prioritize:true,display:'blur',focusShorts:true,intentional:false,cooldown:60,continuousMinutes:5,repeatCount:30,revealSeconds:60,pausedUntil:0,ai:false,allowedCategories:[...CATEGORIES],purposeMinutes:PURPOSES,sites:{
+const DEFAULTS={enabled:true,mode:'balanced',theme:'light',blocked:[],preferred:INTERESTS,wholeWord:true,allowedOnly:false,prioritize:true,display:'blur',focusShorts:true,autoSkipShorts:true,intentional:false,cooldown:60,continuousMinutes:5,repeatCount:30,revealSeconds:60,pausedUntil:0,ai:false,allowedCategories:[...CATEGORIES],purposeMinutes:PURPOSES,sites:{
 youtube:{enabled:true,limit:90,shorts:true,home:false,suggestions:true,autoplay:true,education:false},
 instagram:{enabled:true,limit:60,reels:'block',reelLimit:10,explore:true,feed:false},
 facebook:{enabled:true,limit:60,reels:true,suggested:true,feed:false}
@@ -17,7 +17,7 @@ const pick=(x,values,fallback)=>values.includes(x)?x:fallback;
 function list(v,fallback=[]){return Array.isArray(v)?Array.from(new Set(v.filter(x=>typeof x==='string').map(x=>x.trim().slice(0,120)).filter(Boolean))).slice(0,300):[...fallback];}
 function settings(raw={}){
  const s=clone(DEFAULTS);
- for(const k of ['enabled','wholeWord','allowedOnly','prioritize','intentional','ai','focusShorts'])if(typeof raw[k]==='boolean')s[k]=raw[k];
+ for(const k of ['enabled','wholeWord','allowedOnly','prioritize','intentional','ai','focusShorts','autoSkipShorts'])if(typeof raw[k]==='boolean')s[k]=raw[k];
  s.mode=pick(raw.mode,['balanced','strict','focus'],s.mode);
  s.theme=pick(raw.theme,['light','dark','system'],s.theme);
  s.display=pick(raw.display,['hide','blur','block','collapse'],s.display);
