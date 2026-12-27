@@ -1,13 +1,82 @@
 {
   "manifest_version": 3,
-  "name": "ScrollGuard",
+  "name": "ScrollGuard — Intentional Social Media",
   "version": "1.0.0",
-  "description": "Take back your attention. Hide YouTube Shorts and Instagram Reels, set daily limits and track focused browsing time.",
+  "description": "Filter distracting feeds, set intentional browsing goals and limits, and track your attention locally.",
   "minimum_chrome_version": "120",
-  "permissions": ["storage", "idle"],
-  "host_permissions": ["https://www.youtube.com/*", "https://m.youtube.com/*", "https://www.instagram.com/*", "https://instagram.com/*"],
-  "background": {"service_worker":"background.js"},
-  "action": {"default_popup":"popup.html","default_title":"ScrollGuard","default_icon":{"16":"icons/icon16.png","32":"icons/icon32.png","48":"icons/icon48.png","128":"icons/icon128.png"}},
-  "icons":{"16":"icons/icon16.png","32":"icons/icon32.png","48":"icons/icon48.png","128":"icons/icon128.png"},
-  "content_scripts":[{"matches":["https://www.youtube.com/*","https://m.youtube.com/*","https://www.instagram.com/*","https://instagram.com/*"],"js":["core.js","content.js"],"css":["content.css"],"run_at":"document_start"}]
+  "permissions": [
+    "storage",
+    "idle"
+  ],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "https://m.youtube.com/*",
+    "https://www.instagram.com/*",
+    "https://instagram.com/*",
+    "https://www.facebook.com/*",
+    "https://m.facebook.com/*",
+    "https://facebook.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "ui/popup.html",
+    "default_title": "ScrollGuard",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://m.youtube.com/*"
+      ],
+      "js": [
+        "core.js",
+        "classifier.js",
+        "platforms/youtube.js",
+        "content.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.instagram.com/*",
+        "https://instagram.com/*"
+      ],
+      "js": [
+        "core.js",
+        "classifier.js",
+        "platforms/instagram.js",
+        "content.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.facebook.com/*",
+        "https://m.facebook.com/*",
+        "https://facebook.com/*"
+      ],
+      "js": [
+        "core.js",
+        "classifier.js",
+        "platforms/facebook.js",
+        "content.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "options_page": "ui/dashboard.html"
 }
