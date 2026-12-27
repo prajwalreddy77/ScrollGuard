@@ -1,0 +1,36 @@
+/* Real Chromium with unpacked MV3 extension, deterministic synthetic feed pages.
+   No external accounts or website network calls. */
+const {chromium}=require('playwright');const assert=require('node:assert/strict');const fs=require('node:fs/promises');const os=require('node:os');const path=require('node:path');
+(async()=>{
+const ext=path.resolve(__dirname,'../extension'),profile=await fs.mkdtemp(path.join(os.tmpdir(),'scrollguard-test-'));
+let ctx;
+try{
+ ctx=await chromium.launchPersistentContext(profile,{executablePath:process.env.CHROMIUM_PATH||chromium.executablePath(),headless:true,ignoreDefaultArgs:['--disable-extensions'],args:['--no-sandbox','--disable-extensions-except='+ext,'--load-extension='+ext],viewport:{width:1150,height:900}});
+ const fixture=(site)=>'<!doctype html><html><body style="font:20px Arial"><main><div id="feed" style="display:grid;gap:12px"><article data-sg-fixture="'+site+'" style="min-height:130px"><a href="'+(site==='youtube'?'/watch?v=1':site==='instagram'?'/p/1/':'/posts/1')+'">Coding DSA tutorial</a><p>Learn algorithms</p></article><article data-sg-fixture="'+site+'" style="min-height:130px"><p>Celebrity gossip clickbait</p></article><article data-sg-fixture="'+site+'" style="min-height:130px"><a href="'+(site==='youtube'?'/shorts/abc':site==='instagram'?'/reel/abc/':'/reel/abc/')+'">Short clip</a></article></div></main></body></html>';
+ for(const [host,site] of [['www.youtube.com','youtube'],['www.instagram.com','instagram'],['www.facebook.com','facebook']])await ctx.route('https://'+host+'/**',route=>route.fulfill({contentType:'text/html',body:fixture(site)}));
+ let worker=ctx.serviceWorkers()[0]||await ctx.waitForEvent('serviceworker',{timeout:15000});
+ const id=new URL(worker.url()).host;
+ const dashboard=await ctx.newPage();await dashboard.goto('chrome-extension://'+id+'/ui/dashboard.html');await dashboard.waitForFunction(()=>document.getElementById('state').textContent==='Protection active');
+ // Actual options page stores settings.
+ await dashboard.getByRole('button',{name:'◇ Content filters'}).click();await dashboard.locator('#blocked').fill('celebrity');await dashboard.locator('#preferred').fill('coding\nDSA');await dashboard.locator('#display').selectOption('hide');await dashboard.getByRole('button',{name:'Save changes'}).click();await dashboard.getByRole('status').filter({hasText:'Changes saved'}).waitFor();
+ const page=await ctx.newPage();
+ for(const [host,site] of [['www.youtube.com','youtube'],['www.instagram.com','instagram'],['www.facebook.com','facebook']]){
+  await page.goto('https://'+host+'/');await page.waitForSelector('[data-sg-fixture="'+site+'"][data-sg-filter]',{timeout:12000});assert.equal(await page.locator('[data-sg-fixture="'+site+'"][data-sg-filter]').count(),2,site+' blocked items');
+  assert.equal(await page.locator('[data-sg-fixture="'+site+'"].sg-preferred').count(),1);
+  await page.locator('article').nth(1).getByRole('button',{name:'Reveal temporarily'}).click();await page.waitForFunction(()=>!document.querySelectorAll('article')[1].hasAttribute('data-sg-filter'));
+  await page.evaluate(()=>{const n=document.createElement('article');n.textContent='Fresh celebrity gossip';n.setAttribute('data-sg-fixture',document.querySelector('article').getAttribute('data-sg-fixture'));document.querySelector('#feed').append(n)});
+  await page.waitForFunction(()=>document.querySelectorAll('article')[3].hasAttribute('data-sg-filter'));
+  console.log(site+': keyword filtering, Shorts/Reels controls, preferred marking, temporary reveal and dynamic loading passed');
+ }
+ await page.goto('https://www.youtube.com/shorts/abc');await page.waitForSelector('[data-scrollguard-host]');
+ await page.goto('https://www.instagram.com/direct/inbox/');await page.waitForTimeout(1300);assert.equal(await page.locator('[data-scrollguard-host]').count(),0);assert.equal(await page.locator('[data-sg-filter]').count(),0);
+ await page.goto('https://www.facebook.com/groups/demo');await page.waitForTimeout(1300);assert.equal(await page.locator('[data-sg-filter]').count(),0);
+ // Use real storage on extension worker to deterministically seed a daily usage limit.
+ await worker.evaluate(async()=>{const s=(await chrome.storage.local.get('sgSettings')).sgSettings;s.sites.youtube.limit=1;const {sgStats}=await chrome.storage.local.get('sgStats');const d=SG.localDay();sgStats.days[d]=sgStats.days[d]||SG.dayStats({},d);sgStats.days[d].youtube.seconds=61;await chrome.storage.local.set({sgSettings:s,sgStats});});
+ await page.goto('https://www.youtube.com/');await page.waitForSelector('[data-scrollguard-host]');assert.equal(await page.locator('html').getAttribute('data-sg-lock'),'');
+ await dashboard.bringToFront();await dashboard.getByRole('button',{name:'◈ Overview'}).click();await dashboard.locator('#metrics').waitFor();assert((await dashboard.locator('#metrics').innerText()).includes('Content blocked'));await dashboard.screenshot({path:path.join(os.tmpdir(),'scrollguard-dashboard.png'),fullPage:true});
+ // Toolbar page as an extension-origin document.
+ const popup=await ctx.newPage();await popup.goto('chrome-extension://'+id+'/ui/popup.html');await popup.waitForFunction(()=>document.getElementById('badge').textContent!=='Loading');await popup.screenshot({path:path.join(os.tmpdir(),'scrollguard-popup.png')});assert.equal(await popup.locator('#sites .site').count(),3);
+ console.log('PASS: direct route, protected routes, daily limit, dashboard and toolbar.');
+}finally{if(ctx)await ctx.close();await fs.rm(profile,{recursive:true,force:true});}
+})().catch(e=>{console.error(e);process.exitCode=1});
