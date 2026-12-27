@@ -62,8 +62,11 @@ try{
   assert.equal(await page.locator('[data-scrollguard-host] dialog').count(),0);
  }
  await page.goto('https://www.youtube.com/');
- await page.locator('.sg-discovery summary').click();
- assert.equal(await page.locator('.sg-discovery a').first().getAttribute('href'),'https://www.youtube.com/results?search_query=coding');
+ const discovery=page.locator('.sg-discovery');await discovery.waitFor({state:'visible'});
+ assert.equal(await discovery.evaluate(e=>e.shadowRoot),null);
+ assert(!(await discovery.evaluate(e=>e.outerHTML)).includes('coding'));
+ await discovery.click();await page.keyboard.press('Tab');await page.keyboard.press('Enter');
+ await page.waitForURL('https://www.youtube.com/results?search_query=coding');
  await page.goto('https://www.instagram.com/');
  await page.evaluate(()=>{const n=document.createElement('article');n.setAttribute('data-sg-fixture','instagram');n.textContent='Random vacation photos';document.querySelector('#feed').append(n);});
  await page.waitForFunction(()=>document.querySelectorAll('article')[3].getAttribute('data-sg-filter')==='collapse');

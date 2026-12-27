@@ -6,7 +6,7 @@ const platform=A.name, root=()=>document.documentElement;
 let s=C.settings(),metric=C.dayStats({})[platform],ready=false,lastURL='',intent=null;
 let blockedPatterns=[],preferredPatterns=[],seen=new Set(),views=new Set(),reveal=new Map();
 const info=new WeakMap(),known=new Set(),pending=new Set(),surfaceHidden=new Set();
-let shortMask=null,shortWasPlaying=[],shortRun={count:0,key:'',at:0,started:0},discovery=null;
+let shortMask=null,shortWasPlaying=[],shortRun={count:0,key:'',at:0,started:0},discovery=null,discoveryKey='';
 let observer=null,io=null,style=null,pulsing=false,directViewed='',scheduled=false,modal=null,lastPulse=0,modalReason='',graceUntil=0,revealRouteUntil=0,coolUntil=0,scrollStart=0,lastScroll=0,lastInput=0,events=[],delta={},timer=0;
 const stateKey='sg-intent-v1'; 
 const message=async v=>{try{return await chrome.runtime.sendMessage(v)}catch{return null}};
@@ -85,13 +85,15 @@ function reviewShort(){
 }
 function searchDiscovery(){
  const on=live()&&s.mode==='focus'&&platform==='youtube'&&location.pathname==='/'&&!s.sites.youtube.home&&s.preferred.length;
- if(!on){discovery?.remove();discovery=null;return;}
- if(discovery&&discovery.dataset.topics===s.preferred.join('|'))return;
- discovery?.remove();const d=document.createElement('details');d.className='sg-discovery';d.setAttribute('data-scrollguard-host','');d.dataset.topics=s.preferred.join('|');
+ if(!on){discovery?.remove();discovery=null;discoveryKey='';return;}
+ if(discovery&&discoveryKey===s.preferred.join('|'))return;
+ discovery?.remove();const host=document.createElement('div');host.className='sg-discovery';host.setAttribute('data-scrollguard-host','');const shadow=host.attachShadow({mode:'closed'});const d=document.createElement('details');
+ const css=document.createElement('style');css.textContent='summary{font-weight:700;cursor:pointer}p{margin:8px 0}a{display:inline-block;margin:4px;padding:5px 8px;background:#eaf8ed;color:#163f31;border-radius:6px;text-decoration:none}';
+ shadow.append(css,d);discoveryKey=s.preferred.join('|');
  const title=document.createElement('summary');title.textContent='Find more preferred videos';d.append(title);
  const p=document.createElement('p');p.textContent='Search YouTube for your interests when the filtered feed runs out.';d.append(p);
  for(const term of s.preferred.slice(0,12)){const a=document.createElement('a');a.textContent=term;a.href='https://www.youtube.com/results?search_query='+encodeURIComponent(term);d.append(a);}
- root().append(d);discovery=d;
+ root().append(host);discovery=host;
 }
 function evaluate(card){
  if(safePage()||!live()||!card.isConnected)return;
