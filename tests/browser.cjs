@@ -22,6 +22,44 @@ try{
   await page.waitForFunction(()=>document.querySelectorAll('article')[3].hasAttribute('data-sg-filter'));
   console.log(site+': keyword filtering, Shorts/Reels controls, preferred marking, temporary reveal and dynamic loading passed');
  }
+ // Verify the no-placeholder option through the actual dashboard.
+ await dashboard.bringToFront();
+ await dashboard.locator('#display').selectOption('collapse');
+ await dashboard.getByRole('button',{name:'Save changes'}).click();
+ await dashboard.getByRole('status').filter({hasText:'Changes saved'}).waitFor();
+ for(const host of ['www.youtube.com','www.instagram.com','www.facebook.com']){
+  await page.goto('https://'+host+'/');
+  await page.waitForSelector('[data-sg-filter="collapse"]',{state:'attached'});
+  const hidden=page.locator('[data-sg-filter="collapse"]');
+  assert.equal(await hidden.count(),2);
+  assert.equal(await hidden.first().isVisible(),false);
+  assert.equal(await page.locator('.sg-inline').count(),0);
+  assert.equal(await page.locator('article').first().isVisible(),true);
+ }
+ await dashboard.locator('#display').selectOption('hide');
+ await dashboard.getByRole('button',{name:'Save changes'}).click();
+ await dashboard.getByRole('status').filter({hasText:'Changes saved'}).waitFor();
+ await page.waitForSelector('.sg-inline',{state:'visible'});
+ console.log('Complete hiding and switching back to compact reveal passed');
+ // Focus ignores the compact display setting and removes even neutral, non-preferred posts.
+ await dashboard.locator('button[data-tab="intent"]').click();
+ await dashboard.locator('#mode').selectOption('focus');
+ await dashboard.getByRole('button',{name:'Save changes'}).click();
+ await dashboard.getByRole('status').filter({hasText:'Changes saved'}).waitFor();
+ await page.goto('https://www.instagram.com/');
+ await page.waitForSelector('[data-sg-filter="collapse"]',{state:'attached'});
+ await page.evaluate(()=>{const n=document.createElement('article');n.setAttribute('data-sg-fixture','instagram');n.textContent='Random vacation photos';document.querySelector('#feed').append(n);});
+ await page.waitForFunction(()=>document.querySelectorAll('article')[3].getAttribute('data-sg-filter')==='collapse');
+ assert.equal(await page.locator('article').nth(3).isVisible(),false);
+ assert.equal(await page.locator('article').first().isVisible(),true);
+ assert.equal(await page.locator('.sg-inline').count(),0);
+ await dashboard.locator('#mode').selectOption('balanced');
+ await dashboard.getByRole('button',{name:'Save changes'}).click();
+ await dashboard.getByRole('status').filter({hasText:'Changes saved'}).waitFor();
+ await page.waitForFunction(()=>!document.querySelectorAll('article')[3].hasAttribute('data-sg-filter'));
+ assert.equal(await page.locator('article').nth(3).isVisible(),true);
+ console.log('Focus hides neutral posts; Balanced restores them');
+
  await page.goto('https://www.youtube.com/shorts/abc');await page.getByRole('dialog').waitFor({state:'visible'});assert((await page.getByRole('dialog').innerText()).includes('Short-form content blocked'));
  await page.goto('https://www.instagram.com/direct/inbox/');await page.waitForTimeout(1300);assert.equal(await page.locator('[data-scrollguard-host]').count(),0);assert.equal(await page.locator('[data-sg-filter]').count(),0);
  await page.goto('https://www.facebook.com/groups/demo');await page.waitForTimeout(1300);assert.equal(await page.locator('[data-sg-filter]').count(),0);

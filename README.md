@@ -39,7 +39,7 @@ For official installation guidance see [Chrome's extension tutorial](https://dev
 
 Open the extension dashboard:
 
-- **Content filters**: type one blocked or preferred phrase per line. Leave whole-word matching on if you want `AI` not to match `chair`. Pick Blur, Hide or Block. Click Save changes.
+- **Content filters**: type one blocked or preferred phrase per line. Leave whole-word matching on if you want `AI` not to match `chair`. Pick Blur, compact Hide, Block, or Hide completely (no placeholder). Use Allowed Content Only with Hide completely for a clean feed. Focus mode automatically hides blocked and non-preferred detected cards without placeholders, regardless of appearance. Switch off Protection or change appearance to restore hidden cards. Only detected content from the existing platform feed is filtered. Click Save changes.
 - **Platforms**: configure individual limits and Shorts/Reels/feed controls. A limit of zero means unlimited. The preset YouTube limit is 90 minutes, Instagram and Facebook 60 minutes; customize these.
 - **Browsing habits**: enable intentional prompts, set cooldown and continuous/repetitive thresholds, select Balanced/Strict/Focus, and customize purpose session durations. Strict mode prevents a daily-cap override, except intentionally changing the settings.
 - **Overview**: see aggregate counts for the device and browser profile. Click the popup to pause or resume protection.

@@ -44,7 +44,7 @@ function evaluate(card){
  const result=rule?{blocked:true,reason:rule,preferred:false}:C.filter(text,s,platform,{blockPatterns:blockedPatterns,preferredPatterns,purpose:intent?.purpose,classify:SGClassifier.classify});
  known.add(card);info.set(card,{id,kind:A.kind(card),preferred:!!result.preferred,blocked:!!result.blocked});
  if(result.blocked&&!(reveal.get(id)>Date.now())){
-  card.classList.remove('sg-preferred','sg-priority');panel(card,result.reason,id);
+  card.classList.remove('sg-preferred','sg-priority');if(s.mode==='focus'||s.display==='collapse'){card.querySelector(':scope > .sg-inline')?.remove();card.setAttribute('data-sg-filter','collapse');}else panel(card,result.reason,id);
   if(!seen.has(id)){seen.add(id);emit('blocked');if(A.kind(card)==='short')emit('shortAvoided');compactSet(seen);}
  }else{
   restore(card);

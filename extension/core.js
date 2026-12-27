@@ -20,7 +20,7 @@ function settings(raw={}){
  for(const k of ['enabled','wholeWord','allowedOnly','prioritize','intentional','ai'])if(typeof raw[k]==='boolean')s[k]=raw[k];
  s.mode=pick(raw.mode,['balanced','strict','focus'],s.mode);
  s.theme=pick(raw.theme,['light','dark','system'],s.theme);
- s.display=pick(raw.display,['hide','blur','block'],s.display);
+ s.display=pick(raw.display,['hide','blur','block','collapse'],s.display);
  s.blocked=list(raw.blocked,s.blocked);s.preferred=list(raw.preferred,s.preferred);
  s.allowedCategories=list(raw.allowedCategories,s.allowedCategories).filter(x=>CATEGORIES.includes(x));
  s.cooldown=clamp(raw.cooldown??s.cooldown,0,1800,60);s.continuousMinutes=clamp(raw.continuousMinutes??s.continuousMinutes,1,120,5);

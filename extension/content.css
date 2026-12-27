@@ -1,5 +1,5 @@
 
- .sg-surface-hidden{display:none!important}
+ .sg-surface-hidden,[data-sg-filter="collapse"]{display:none!important}
  [data-sg-filter]{position:relative!important;min-height:50px!important}
  [data-sg-filter="hide"]>:not(.sg-inline),[data-sg-filter="block"]>:not(.sg-inline){display:none!important}
  [data-sg-filter="blur"]>:not(.sg-inline){filter:blur(12px)!important;pointer-events:none!important;user-select:none!important}
