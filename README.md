@@ -77,7 +77,9 @@ scripts/check.cjs
 
 Content scripts are limited to the three site domains, use mutation batches and intersection/dwell detection, and ignore protected messaging or profile routes. The worker stores aggregate numeric statistics and preferences with Chrome Storage. Usage is measured from foreground, active browser tabs via periodic heartbeats; long gaps/closed tabs are not billed. The tiny classifier uses a deliberately small built-in vocabulary and is approximate. It never transmits content.
 
-## Fork and contribute\n\nRead the [contribution guide](CONTRIBUTING.md) for the maintainer credits, privacy expectations and review checklist.
+## Fork and contribute
+
+Read the [contribution guide](CONTRIBUTING.md) for the maintainer credits, privacy expectations and review checklist.
 
 1. On GitHub, click **Fork** to create your own copy.
 2. Clone your fork: `git clone https://github.com/YOUR_USERNAME/scrollguard.git`.
